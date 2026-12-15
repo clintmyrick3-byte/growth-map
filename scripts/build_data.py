@@ -13,6 +13,11 @@ Sources (verified 2026-12-14):
       Filter: sa == "A" (seasonally adjusted), naics_sector == "TOTAL",
       series BA_BA (business applications) and BA_HBA (high-propensity applications).
       (The Census time-series API for BFS now requires a key; this CSV does not.)
+  * Census annual state population estimates (Population Estimates Program)
+      https://www2.census.gov/programs-surveys/popest/datasets/2020-{V}/state/totals/NST-EST{V}-ALLDATA.csv
+      The newest vintage V is discovered from the datasets/ directory listing.
+      Each month gets its own year's July 1 estimate (POPESTIMATE{year});
+      years before the vintage starts use its first year, years after it use its last.
 
 Usage:
     python scripts/build_data.py
@@ -22,6 +27,7 @@ from __future__ import annotations
 
 import io
 import os
+import re
 import sys
 import time
 from datetime import date
@@ -40,6 +46,7 @@ END_YEAR = date.today().year
 
 BLS_URL = "https://api.bls.gov/publicAPI/v2/timeseries/data/"
 BFS_URL = "https://www.census.gov/econ/bfs/csv/bfs_monthly.csv"
+POPEST_ROOT = "https://www2.census.gov/programs-surveys/popest/datasets/"
 
 OUT_PATH = ROOT / "data" / "state_monthly.parquet"
 
@@ -70,6 +77,7 @@ STATES_DF = pd.DataFrame(STATES, columns=["state_name", "state_abbr", "state_fip
 COLUMNS = [
     "state_name", "state_abbr", "state_fips", "month",
     "unemployment_rate", "business_applications", "high_propensity_apps",
+    "population",
 ]
 
 
@@ -183,6 +191,46 @@ def fetch_bfs() -> pd.DataFrame:
     return wide
 
 
+def fetch_population() -> tuple[pd.DataFrame, int]:
+    """Return (state_fips, year, population) from the newest Census vintage."""
+    listing = requests.get(POPEST_ROOT, timeout=60)
+    listing.raise_for_status()
+    vintages = sorted({int(v) for v in re.findall(r'href="2020-(\d{4})/"', listing.text)},
+                      reverse=True)
+    if not vintages:
+        raise RuntimeError("No 2020-YYYY vintages found in Census popest listing")
+
+    for v in vintages:  # newest first; skip a vintage whose state file isn't posted yet
+        url = f"{POPEST_ROOT}2020-{v}/state/totals/NST-EST{v}-ALLDATA.csv"
+        r = requests.get(url, timeout=60)
+        if r.status_code == 404:
+            continue
+        r.raise_for_status()
+        raw = pd.read_csv(io.StringIO(r.content.decode("latin-1")), dtype=str)
+        break
+    else:
+        raise RuntimeError("No state population file found for any vintage")
+    print(f"Census population: Vintage {v}")
+
+    raw = raw[raw["SUMLEV"] == "040"]
+    year_cols = [c for c in raw.columns if re.fullmatch(r"POPESTIMATE\d{4}", c)]
+    pop = raw.melt(id_vars=["STATE"], value_vars=year_cols,
+                   var_name="col", value_name="population")
+    pop["year"] = pop["col"].str[-4:].astype(int)
+    pop["population"] = pop["population"].astype("int64")
+    pop = pop.rename(columns={"STATE": "state_fips"})[["state_fips", "year", "population"]]
+    pop = pop[pop["state_fips"].isin(STATES_DF["state_fips"])]
+    print(f"  {pop['state_fips'].nunique()} states, years {pop['year'].min()}-{pop['year'].max()}")
+    return pop, v
+
+
+def attach_population(df: pd.DataFrame, pop: pd.DataFrame) -> pd.DataFrame:
+    lo, hi = pop["year"].min(), pop["year"].max()
+    year = pd.to_datetime(df["month"]).dt.year.clip(lo, hi)
+    out = df.assign(year=year).merge(pop, on=["state_fips", "year"], how="left")
+    return out.drop(columns="year")
+
+
 def build() -> pd.DataFrame:
     bls = fetch_bls().merge(STATES_DF, on="state_fips", how="left")
     bfs = fetch_bfs().merge(STATES_DF, on="state_abbr", how="left")
@@ -193,6 +241,8 @@ def build() -> pd.DataFrame:
                    how="outer")
     df["business_applications"] = df["business_applications"].round().astype("Int64")
     df["high_propensity_apps"] = df["high_propensity_apps"].round().astype("Int64")
+    pop, _ = fetch_population()
+    df = attach_population(df, pop)
     df["month"] = df["month"].dt.date  # written as a Parquet DATE
     return df[COLUMNS].sort_values(["state_abbr", "month"]).reset_index(drop=True)
 
@@ -207,7 +257,8 @@ def report(df: pd.DataFrame) -> None:
                                       names=["state_abbr", "month"])
     full = df.set_index(["state_abbr", "month"]).reindex(grid)
 
-    for col, label in [("unemployment_rate", "BLS unemployment"),
+    for col, label in [("population", "Census population"),
+                       ("unemployment_rate", "BLS unemployment"),
                        ("business_applications", "BFS business apps"),
                        ("high_propensity_apps", "BFS high-propensity apps")]:
         gaps = full[full[col].isna()].reset_index()
@@ -236,7 +287,8 @@ def report(df: pd.DataFrame) -> None:
         latest_b = g.dropna(subset=["business_applications"]).iloc[-1]
         print(f"  {st}: unemployment {latest_u['unemployment_rate']:.1f}% ({latest_u['month']})"
               f" | apps {latest_b['business_applications']:,}"
-              f" / HBA {latest_b['high_propensity_apps']:,} ({latest_b['month']})")
+              f" / HBA {latest_b['high_propensity_apps']:,} ({latest_b['month']})"
+              f" | pop {latest_b['population']:,}")
 
 
 def main() -> None:
