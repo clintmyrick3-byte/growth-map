@@ -1,0 +1,46 @@
+name: Update data
+
+on:
+  schedule:
+    # Mondays 13:00 UTC = 8 AM ET (EST) / 9 AM ET (EDT)
+    - cron: "0 13 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Build data
+        env:
+          BLS_API_KEY: ${{ secrets.BLS_API_KEY }}
+        run: python scripts/build_data.py
+
+      - name: Commit and push if data changed
+        run: |
+          if git diff --quiet -- data/state_monthly.parquet; then
+            echo "No data changes."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/state_monthly.parquet
+          git commit -m "Update state monthly data ($(date -u +%Y-%m-%d))"
+          git push
