@@ -1,0 +1,111 @@
+##! experimental { access_modifiers }
+##" US states by month, 2019 to date: unemployment rate (BLS) next to new business applications (Census BFS), sized by population, to find states where new employers are forming.
+
+// Growth map semantic model.
+// Data: data/state_monthly.parquet, built by scripts/build_data.py
+// (one row per state per month; 50 states + DC; seasonally adjusted).
+//
+// state_months_raw     - the parquet as-is. Not exported; it only feeds the joins.
+// latest_complete      - one row: the newest month where every state has
+//                        both BLS and BFS data.
+// state_months         - the published source. State and month columns are
+//                        `public`; the raw numeric columns are `internal`
+//                        (they feed the measures but can't be queried
+//                        directly); use the measures instead.
+
+source: state_months_raw is duckdb.table('data/state_monthly.parquet')
+
+// Months where every state has both an unemployment rate and HBA, then the
+// newest of those. BLS publishes ~1 month after Census BFS, so the newest
+// month in the file is usually BFS-only.
+query: latest_complete is state_months_raw -> {
+  group_by: `month`
+  aggregate:
+    state_rows is count()
+    complete_rows is count() { where: unemployment_rate is not null and high_propensity_apps is not null }
+  having: complete_rows = state_rows
+} -> {
+  aggregate: latest_month is max(`month`)
+}
+
+#" One row per US state (and DC) per month: unemployment rate, business applications, high-propensity applications and population.
+#(agent) One row = one state in one month (50 states + DC, Jan 2019 onward). All series are seasonally adjusted. Group by `state_name` / `state_abbr` and month (a date on the first of the month). `month` is a reserved word in Malloy: always write it in backticks, e.g. group_by: `month` or `month`.year.
+#(agent) For new business growth or comparing states, use `hba_per_100k`, not raw counts: `total_hba` and `total_business_apps` mostly measure state size. Use `hba_yoy_change` for momentum (is formation speeding up or slowing down).
+#(agent) High-propensity applications (HBA) are the applications likeliest to become employers with payroll, so prefer the HBA measures over `total_business_apps` for payroll sales questions. `hba_share` says how much of a state's filing activity is that kind.
+#(agent) For "latest" or "current" questions, filter `is_latest_complete` (or run the `latest_by_state` view), not the max month: the newest month usually has business data but no unemployment yet. October 2025 has no unemployment data for any state (the 2025 federal shutdown); treat it as missing, never as zero.
+#(agent) Wyoming (WY) and Delaware (DE) rank far above every other state on `hba_per_100k` (roughly 3-6x the next state) because many out-of-state companies register there (low-cost LLCs, registered agents). Say so whenever they top a ranking, and offer the ranking without them as the likelier list of real local employers.
+#(agent) `avg_unemployment_rate` is a simple average of state rates (each state counts equally); across all states it is not the official national rate.
+source: state_months is duckdb.table('data/state_monthly.parquet') include {
+  public:
+    state_name, state_abbr, state_fips, `month`
+  internal:
+    unemployment_rate, business_applications, high_propensity_apps, population
+} extend {
+  join_one: prior_year is state_months_raw
+    on prior_year.state_abbr = state_abbr and prior_year.`month` = `month` - 12 months
+  join_one: latest is latest_complete on latest.latest_month = `month`
+
+  dimension:
+    #" True for the newest month where every state has both unemployment and business-application data
+    is_latest_complete is latest.latest_month is not null
+    #" True when this state-month has both an unemployment rate and business-application data
+    has_both_sources is unemployment_rate is not null and high_propensity_apps is not null
+
+  measure:
+    #" Average unemployment rate (percent, seasonally adjusted); each state-month counts equally
+    # label="Avg unemployment rate" number="0.0"
+    avg_unemployment_rate is unemployment_rate.avg()
+
+    #" All new business applications (EIN filings), seasonally adjusted
+    # label="Business applications" number="#,##0"
+    total_business_apps is business_applications.sum()
+
+    #" High-propensity business applications: filings likely to become employers with payroll
+    # label="High-propensity applications" number="#,##0"
+    total_hba is high_propensity_apps.sum()
+
+    #" High-propensity applications per 100,000 residents in a month; over several months, the average month
+    # label="HBA per 100k residents" number="0.0"
+    hba_per_100k is
+      high_propensity_apps.sum() { where: population is not null }
+      / population.sum() { where: high_propensity_apps is not null }
+      * 100000
+
+    #" Share of all business applications that are high-propensity
+    # label="HBA share of applications" percent
+    hba_share is
+      high_propensity_apps.sum() { where: business_applications is not null }
+      / business_applications.sum() { where: high_propensity_apps is not null }
+
+    #" Percent change in high-propensity applications vs. the same month(s) a year earlier
+    #(agent) Compares only rows that have a value a year earlier, so 2019 months return null.
+    # label="HBA change vs. last year" percent
+    hba_yoy_change is
+      high_propensity_apps.sum() { where: prior_year.high_propensity_apps is not null }
+      / prior_year.high_propensity_apps.sum() { where: high_propensity_apps is not null }
+      - 1
+
+  view:
+    #" Every state in the latest month with both unemployment and business data, ranked by HBA per 100k residents
+    #(agent) For a top-N, repeat the sort when adding a limit: `latest_by_state + { order_by: hba_per_100k desc; limit: 10 }`. A refinement with only `limit:` drops this view's order_by (malloyyo 0.2.87) and returns states in month order.
+    # bar_chart
+    latest_by_state is {
+      where: is_latest_complete
+      group_by: `month`, state_name, state_abbr
+      aggregate:
+        hba_per_100k, hba_yoy_change, hba_share, avg_unemployment_rate,
+        total_hba, total_business_apps
+      order_by: hba_per_100k desc
+    }
+
+    #" Monthly trend for one state: unemployment next to new-business measures. Filter to a single state first.
+    #(agent) Add a filter on `state_abbr` or `state_name` (e.g. `state_months -> state_trend + { where: state_abbr = 'TX' }`); unfiltered, every month mixes all states.
+    # line_chart
+    state_trend is {
+      group_by: `month`
+      aggregate:
+        avg_unemployment_rate, hba_per_100k, hba_yoy_change, hba_share,
+        total_hba, total_business_apps
+      order_by: `month`
+    }
+}

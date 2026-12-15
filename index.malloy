@@ -1,0 +1,6 @@
+##! experimental { access_modifiers }
+##" US states by month, 2019 to date: unemployment rate (BLS) next to new business applications (Census BFS), sized by population, to find states where new employers are forming.
+
+// The published query surface. state_months_raw only feeds joins inside
+// growth.malloy and is not exported.
+import { state_months } from "growth.malloy"
