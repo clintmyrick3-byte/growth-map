@@ -2,7 +2,8 @@ import React from "react";
 import { VegaChart, filters, useQuery } from "@malloyyo/dashboard";
 import { usStatesTopo } from "./lib/us_states_topo.js";
 
-// Page 1: US map of high-propensity business applications (HBA) per 100k
+// Page 1: US map of high-propensity business applications (HBA), shown on the
+// dashboard as "Likely Employers", per 100k
 // residents for the latest complete month, next to the Top 10 states to target.
 // Queries live in overview.malloy.
 //
@@ -20,10 +21,10 @@ const states = { values: usStatesTopo, format: { type: "topojson", feature: "sta
 const withShape = [{ lookup: "state_fips", from: { data: states, key: "id" }, as: "geo" }];
 const tooltip = [
   { field: "state", title: "State" },
-  { field: "hba_per_100k", title: "HBA per 100k residents", format: ".1f" },
-  { field: "hba_yoy_change", title: "HBA change vs. last year", format: "+.1%" },
+  { field: "hba_per_100k", title: "Likely Employers per 100k residents", format: ".1f" },
+  { field: "hba_yoy_change", title: "Likely Employers vs. last year", format: "+.1%" },
   { field: "avg_unemployment_rate", title: "Unemployment rate (%)", format: ".1f" },
-  { field: "hba_share", title: "HBA share of applications", format: ".1%" },
+  { field: "hba_share", title: "Likely Employers share of all filings", format: ".1%" },
 ];
 
 const mapSpec = {
@@ -42,7 +43,7 @@ const mapSpec = {
           field: "hba_per_100k",
           type: "quantitative",
           scale: { range: SEQ, zero: false },
-          legend: { title: "HBA per 100k residents", orient: "bottom", gradientLength: 220, format: ".0f" },
+          legend: { title: "Likely Employers per 100k", orient: "bottom", gradientLength: 220, format: ".0f" },
         },
         tooltip,
       },
@@ -92,7 +93,7 @@ function TopTable({ rows }) {
         <tr>
           <th style={{ ...th, width: 28 }}>#</th>
           <th style={th}>State</th>
-          <th style={{ ...th, textAlign: "right" }}>HBA per 100k</th>
+          <th style={{ ...th, textAlign: "right" }}>Likely Employers per 100k</th>
           <th style={{ ...th, textAlign: "right" }}>vs. last year</th>
         </tr>
       </thead>
@@ -148,10 +149,10 @@ export default function Dashboard({ givens }) {
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "flex-start" }}>
         <div style={{ ...card, flex: "3 1 560px" }}>
-          <h2 style={h2}>High-propensity business applications per 100k residents{month && `, ${month}`}</h2>
+          <h2 style={h2}>Likely Employers per 100k residents{month && `, ${month}`}</h2>
           <p style={{ ...note, marginTop: 0 }}>
-            Applications likeliest to become employers with payroll. Hover a state for details; click it
-            for its monthly trend.
+            <b>Likely Employers</b> = new business filings likely to hire employees. Hover a state for
+            details; click it for its monthly trend.
           </p>
           <div style={{ opacity: loading ? 0.5 : 1, cursor: "pointer" }} onClick={onMapClick}>
             <VegaChart spec={mapSpec} data={rows || []} />
@@ -171,7 +172,7 @@ export default function Dashboard({ givens }) {
         <div style={{ ...card, flex: "2 1 320px" }}>
           <h2 style={h2}>Top 10 states to target</h2>
           <p style={{ ...note, marginTop: 0 }}>
-            Ranked by HBA per 100k residents{month && ` (${month})`}, excluding WY and DE. Click a state for
+            Ranked by Likely Employers per 100k residents{month && ` (${month})`}, excluding WY and DE. Click a state for
             its monthly trend.
           </p>
           <div style={{ opacity: top.loading ? 0.5 : 1 }}>

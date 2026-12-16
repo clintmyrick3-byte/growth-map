@@ -15,7 +15,7 @@ query: map_rows is dash_states -> {
     latest_month is max(`month`)
 }
 
-#" Where new employers are forming: high-propensity business applications per 100k residents by state, latest complete month. A lead guide for payroll sales, updated weekly.
+#" Where new employers are forming: Likely Employers per 100k residents by state, latest complete month. A lead guide for payroll sales, updated weekly. Likely Employers = new business filings likely to hire employees (Census high-propensity business applications).
 # artifact { title="US Map" }
 query: top_states is dash_states -> {
   where: is_latest_complete and not is_registration_haven

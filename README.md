@@ -6,8 +6,8 @@ A lead guide for payroll sales: which US states are forming the most new busines
 
 | Page | What it shows |
 |---|---|
-| [US Map](https://clintmyrick3-byte.github.io/growth-map/overview.html) | States colored by high-propensity business applications (HBA) per 100k residents for the latest complete month, with the Top 10 states to target. Hover a state for HBA per 100k, YoY change, unemployment rate and HBA share. Click a state (map or table) for its detail page. |
-| [State Detail](https://clintmyrick3-byte.github.io/growth-map/state_detail.html) | One state's headline numbers for the latest complete month, plus monthly HBA per 100k and unemployment rate since 2019. Pick a state from the dropdown, or arrive from the map. |
+| [US Map](https://clintmyrick3-byte.github.io/growth-map/overview.html) | States colored by Likely Employers (high-propensity business applications: new filings likely to hire employees) per 100k residents for the latest complete month, with the Top 10 states to target. Hover a state for Likely Employers per 100k, YoY change, unemployment rate and share of filings. Click a state (map or table) for its detail page. |
+| [State Detail](https://clintmyrick3-byte.github.io/growth-map/state_detail.html) | One state's headline numbers for the latest complete month, plus monthly Likely Employers per 100k and unemployment rate since 2019. Pick a state from the dropdown, or arrive from the map. |
 
 ## The data
 

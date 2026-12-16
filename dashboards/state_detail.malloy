@@ -1,7 +1,7 @@
 ##! experimental { givens access_modifiers }
 import "lib/common.malloy"
 
-#" One state's monthly trend since 2019: high-propensity business applications per 100k residents next to the unemployment rate. October 2025 has no unemployment data (federal shutdown), so that month is a gap.
+#" One state's monthly trend since 2019: Likely Employers per 100k residents next to the unemployment rate. Likely Employers = new business filings likely to hire employees (Census high-propensity business applications). October 2025 has no unemployment data (federal shutdown), so that month is a gap.
 # artifact { title="State Detail" } dashboard { columns=6 }
 query: state_detail is dash_states -> {
   where: state ~ $STATE
@@ -10,25 +10,28 @@ query: state_detail is dash_states -> {
   aggregate:
     # label="Latest complete month"
     latest_month is max(`month`) { where: is_latest_complete }
-    # label="HBA per 100k residents" number="0.0"
+    # label="Likely Employers per 100k residents" number="0.0"
     latest_hba_per_100k is hba_per_100k { where: is_latest_complete }
-    # label="HBA change vs. last year" percent
+    # label="Likely Employers vs. last year" percent
     latest_hba_yoy is hba_yoy_change { where: is_latest_complete }
     # label="Unemployment rate (%)" number="0.0"
     latest_unemployment is avg_unemployment_rate { where: is_latest_complete }
-    # label="HBA share of applications" percent
+    # label="Likely Employers share of all filings" percent
     latest_hba_share is hba_share { where: is_latest_complete }
-    # label="High-propensity applications" number="#,##0"
+    # label="Likely Employers (filings)" number="#,##0"
     latest_total_hba is total_hba { where: is_latest_complete }
 
   # colspan=3
   nest:
     # break
-    # line_chart { x=month y=hba_per_100k }
-    # label="HBA per 100k residents, monthly"
-    hba_trend is {
+    // Dashboard-only label: the model measure stays hba_per_100k.
+    # line_chart { x=month y=likely_employers_per_100k }
+    # label="Likely Employers per 100k residents, monthly"
+    likely_employers_trend is {
       group_by: `month`
-      aggregate: hba_per_100k
+      aggregate:
+        # label="Likely Employers per 100k residents" number="0.0"
+        likely_employers_per_100k is hba_per_100k
       order_by: `month`
     }
 
