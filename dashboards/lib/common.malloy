@@ -1,0 +1,26 @@
+##! experimental { givens access_modifiers }
+// Shared by every dashboard (no # artifact, so it is not a dashboard itself).
+// Adds the drill-through state dimension, the WY/DE flag, and the STATE given.
+import "../../growth.malloy"
+
+source: dash_states is state_months extend {
+  dimension:
+    // Clicking a state name opens the state detail dashboard for that state
+    // (seeds the STATE given).
+    # drill { to=[state_detail] }
+    # label="State"
+    state is state_name
+
+    // Wyoming and Delaware: high rates come from out-of-state LLC registrations,
+    // not local hiring. Shown in gray and kept out of rankings and color scales.
+    is_registration_haven is state_abbr = 'WY' or state_abbr = 'DE'
+}
+
+query: state_suggest is dash_states -> {
+  group_by: state
+  order_by: state
+}
+
+given:
+  # label="State" control=select suggest { query=state_suggest dimension=state }
+  STATE :: filter<string> is f'Florida'

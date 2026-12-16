@@ -2,7 +2,7 @@
 ##" US states by month, 2019 to date: unemployment rate (BLS) next to new business applications (Census BFS), sized by population, to find states where new employers are forming.
 
 // Growth map semantic model.
-// Data: data/state_monthly.parquet, built by scripts/build_data.py
+// Data: docs/state_monthly.parquet, built by scripts/build_data.py
 // (one row per state per month; 50 states + DC; seasonally adjusted).
 //
 // state_months_raw     - the parquet as-is. Not exported; it only feeds the joins.
@@ -13,7 +13,7 @@
 //                        (they feed the measures but can't be queried
 //                        directly); use the measures instead.
 
-source: state_months_raw is duckdb.table('data/state_monthly.parquet')
+source: state_months_raw is duckdb.table('docs/state_monthly.parquet')
 
 // Months where every state has both an unemployment rate and HBA, then the
 // newest of those. BLS publishes ~1 month after Census BFS, so the newest
@@ -35,7 +35,7 @@ query: latest_complete is state_months_raw -> {
 #(agent) For "latest" or "current" questions, filter `is_latest_complete` (or run the `latest_by_state` view), not the max month: the newest month usually has business data but no unemployment yet. October 2025 has no unemployment data for any state (the 2025 federal shutdown); treat it as missing, never as zero.
 #(agent) Wyoming (WY) and Delaware (DE) rank far above every other state on `hba_per_100k` (roughly 3-6x the next state) because many out-of-state companies register there (low-cost LLCs, registered agents). Say so whenever they top a ranking, and offer the ranking without them as the likelier list of real local employers.
 #(agent) `avg_unemployment_rate` is a simple average of state rates (each state counts equally); across all states it is not the official national rate.
-source: state_months is duckdb.table('data/state_monthly.parquet') include {
+source: state_months is duckdb.table('docs/state_monthly.parquet') include {
   public:
     state_name, state_abbr, state_fips, `month`
   internal:

@@ -1,0 +1,10 @@
+{
+  "name": "growth-map",
+  "private": true,
+  "description": "Where New Employers Are Forming: a malloyyo dashboard of state new-employer formation for payroll sales, published on GitHub Pages from docs/.",
+  "scripts": {
+    "build": "malloyyo dashboard bundle --out docs --title \"Where New Employers Are Forming\" --no-serve && powershell -ExecutionPolicy Bypass -File scripts/fix-bundle-paths.ps1",
+    "dev": "malloyyo dashboard dev",
+    "lint": "malloyyo lint"
+  }
+}

@@ -1,0 +1,28 @@
+##! experimental { givens access_modifiers }
+import "lib/common.malloy"
+
+// One row per state for the latest complete month, flat for the VegaChart map
+// in overview.jsx. WY/DE stay in (flagged) so the map can draw them in gray
+// outside the color scale.
+query: map_rows is dash_states -> {
+  where: is_latest_complete
+  group_by: state_fips, state, state_abbr, is_registration_haven
+  aggregate:
+    hba_per_100k
+    hba_yoy_change
+    avg_unemployment_rate
+    hba_share
+    latest_month is max(`month`)
+}
+
+#" Where new employers are forming: high-propensity business applications per 100k residents by state, latest complete month. A lead guide for payroll sales, updated weekly.
+# artifact { title="US Map" }
+query: top_states is dash_states -> {
+  where: is_latest_complete and not is_registration_haven
+  group_by: state
+  aggregate:
+    hba_per_100k
+    hba_yoy_change
+  order_by: hba_per_100k desc
+  limit: 10
+}

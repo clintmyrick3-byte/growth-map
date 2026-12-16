@@ -1,4 +1,4 @@
-"""Build data/state_monthly.parquet: state unemployment vs. new business applications.
+"""Build docs/state_monthly.parquet: state unemployment vs. new business applications.
 
 Sources (verified 2026-12-14):
   * BLS LAUS via the public API v2
@@ -48,7 +48,7 @@ BLS_URL = "https://api.bls.gov/publicAPI/v2/timeseries/data/"
 BFS_URL = "https://www.census.gov/econ/bfs/csv/bfs_monthly.csv"
 POPEST_ROOT = "https://www2.census.gov/programs-surveys/popest/datasets/"
 
-OUT_PATH = ROOT / "data" / "state_monthly.parquet"
+OUT_PATH = ROOT / "docs" / "state_monthly.parquet"
 
 # 50 states + DC: (name, USPS abbreviation, FIPS code)
 STATES = [
